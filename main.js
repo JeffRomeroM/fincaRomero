@@ -1,87 +1,53 @@
-// Configuración base
-const FACTOR_MANZANA = 7026; // Promedio estándar (7025.84 m²)
-let drawnItems = L.featureGroup();
 
-const map = L.map('map', {
-    zoomControl: false // Quitamos para moverlo o dejarlo limpio
-}).setView([12.8654, -85.2072], 7); // Centro de Nicaragua (ejemplo)
+    const FACTOR_MANZANA = 7026; 
+    const map = L.map('map', { zoomControl: false }).setView([12.13, -86.25], 13);
 
-L.tileLayer('https://{s}.tile.google.com/vt/lyrs=y&x={x}&y={y}&z={z}', {
-    maxZoom: 20,
-    subdomains:['mt0','mt1','mt2','mt3'],
-    attribution: 'Google Satellite'
-}).addTo(map);
+    // SATELITAL (ESRI) - No falla como Google
+    L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+        attribution: 'Esri Satellite'
+    }).addTo(map);
 
-map.addLayer(drawnItems);
-
-// Controles de Dibujo Geoman
-map.pm.addControls({
-    position: 'topleft',
-    drawMarker: false,
-    drawCircle: false,
-    drawPolyline: true,
-    drawRectangle: false,
-    drawPolygon: true,
-    editMode: true,
-    dragMode: true,
-    removalMode: true,
-});
-
-// Evento al terminar de dibujar
-map.on('pm:create', (e) => {
-    const layer = e.layer;
-    const color = document.getElementById('polyColor').value;
-    
-    // Pedir nombre al usuario
-    const nombre = prompt("Nombre de la parcela:", "Lote " + (drawnItems.getLayers().length + 1));
-    if (!nombre) return map.removeLayer(layer);
-
-    // Estilizar
-    layer.setStyle({
-        color: color,
-        fillColor: color,
-        fillOpacity: 0.3,
-        weight: 3
+    map.pm.addControls({
+        position: 'topleft',
+        drawMarker: false,
+        drawCircle: false,
+        drawPolygon: true,
+        drawPolyline: true,
+        removalMode: true
     });
 
-    // Calcular Área con Turf.js si es polígono
-    if (e.shape === 'Polygon') {
-        const geojson = layer.toGeoJSON();
-        const areaM2 = turf.area(geojson);
-        const manzanas = (areaM2 / FACTOR_MANZANA).toFixed(2);
+    map.on('pm:create', (e) => {
+        const layer = e.layer;
+        const color = document.getElementById('polyColor').value;
+        const nombre = prompt("Nombre de la parcela:", "Lote " + Math.floor(Math.random()*100));
         
-        // Etiqueta flotante
-        layer.bindTooltip(`${nombre}<br>${manzanas} mz`, {
-            permanent: true,
-            direction: 'center',
-            className: 'parcel-label'
-        }).openTooltip();
+        if(!nombre) { map.removeLayer(layer); return; }
 
-        document.getElementById('stats-text').innerHTML = `<b>${nombre}</b><br>${manzanas} manzanas`;
+        layer.setStyle({ color: color, fillColor: color, fillOpacity: 0.4, weight: 3 });
+
+        if (e.shape === 'Polygon') {
+            const areaM2 = turf.area(layer.toGeoJSON());
+            const manzanas = (areaM2 / FACTOR_MANZANA).toFixed(2);
+            
+            layer.bindTooltip(`<b>${nombre}</b><br>${manzanas} mz`, {
+                permanent: true, direction: 'center', className: 'parcel-label'
+            }).openTooltip();
+
+            document.getElementById('stats-text').innerHTML = `<b>${nombre}</b>: ${manzanas} mz`;
+        }
+    });
+
+    function locateUser() {
+        map.locate({setView: true, maxZoom: 18, enableHighAccuracy: true});
     }
 
-    drawnItems.addLayer(layer);
-});
+    map.on('locationfound', (e) => {
+        L.circle(e.latlng, e.accuracy, {color: 'blue'}).addTo(map);
+    });
 
-// Ubicación en Tiempo Real
-document.getElementById('locateBtn').addEventListener('click', () => {
-    map.locate({setView: true, maxZoom: 18, enableHighAccuracy: true});
-});
-
-map.on('locationfound', (e) => {
-    L.circle(e.latlng, e.accuracy, {color: 'blue', fillOpacity: 0.1}).addTo(map);
-    L.marker(e.latlng).addTo(map).bindPopup("Tu posición actual").openPopup();
-});
-
-// Exportar a KML básico (Para Google Earth)
-document.getElementById('exportBtn').addEventListener('click', () => {
-    const data = drawnItems.toGeoJSON();
-    if (data.features.length === 0) return alert("No hay nada dibujado");
-
-    const blob = new Blob([JSON.stringify(data)], {type: "application/json"});
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = "finca_export.json"; // Exporta JSON (más compatible con web)
-    a.click();
-});
+    function clearAll() {
+        if(confirm("¿Estás seguro de borrar TODAS las parcelas?")) {
+            layerGroup.clearLayers();
+            document.getElementById('stats-text').innerHTML = "Sin registros";
+        }
+    }

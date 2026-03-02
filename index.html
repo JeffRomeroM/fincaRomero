@@ -6,30 +6,11 @@
     <title>FincaMapper Pro</title>
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
     <link rel="stylesheet" href="https://unpkg.com/@geoman-io/leaflet-geoman-free@latest/dist/leaflet-geoman.css" />
-    <style>
-        :root { --primary: #2ecc71; --dark: #2c3e50; }
-        body, html { margin: 0; padding: 0; height: 100%; width: 100%; overflow: hidden; }
-        #map { height: 100%; width: 100%; }
-        .ui-panel {
-            position: absolute; top: 10px; right: 10px; z-index: 1000;
-            background: white; padding: 15px; border-radius: 12px;
-            box-shadow: 0 4px 15px rgba(0,0,0,0.2); width: 200px;
-        }
-        .control-group { margin-bottom: 10px; }
-        .parcel-label { 
-            background: rgba(0,0,0,0.7); border: none; color: white; 
-            font-weight: bold; padding: 4px 8px; border-radius: 4px; font-size: 12px;
-        }
-        .gps-btn {
-            position: absolute; bottom: 30px; left: 20px; z-index: 1000;
-            width: 50px; height: 50px; border-radius: 50%; background: white;
-            border: none; font-size: 20px; box-shadow: 0 4px 10px rgba(0,0,0,0.3);
-            cursor: pointer;
-        }
-    </style>
+    <link rel="stylesheet" href="style.css" />
 </head>
 <body>
-
+<button class="btn-block btn-clear" onclick="clearAll()">Borrar Todo</button>
+                   
 <div id="map"></div>
 <div class="ui-panel">
     <h3 style="margin-top:0; font-size:16px;">Configuración</h3>
@@ -46,53 +27,9 @@
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script src="https://unpkg.com/@geoman-io/leaflet-geoman-free@latest/dist/leaflet-geoman.js"></script>
 <script src="https://unpkg.com/@turf/turf@6/turf.min.js"></script>
+<script src="main.js"></script>
 
-<script>
-    const FACTOR_MANZANA = 7026; 
-    const map = L.map('map', { zoomControl: false }).setView([12.13, -86.25], 13);
 
-    // SATELITAL (ESRI) - No falla como Google
-    L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
-        attribution: 'Esri Satellite'
-    }).addTo(map);
-
-    map.pm.addControls({
-        position: 'topleft',
-        drawMarker: false,
-        drawCircle: false,
-        drawPolygon: true,
-        drawPolyline: true,
-        removalMode: true
-    });
-
-    map.on('pm:create', (e) => {
-        const layer = e.layer;
-        const color = document.getElementById('polyColor').value;
-        const nombre = prompt("Nombre de la parcela:", "Lote " + Math.floor(Math.random()*100));
-        
-        if(!nombre) { map.removeLayer(layer); return; }
-
-        layer.setStyle({ color: color, fillColor: color, fillOpacity: 0.4, weight: 3 });
-
-        if (e.shape === 'Polygon') {
-            const areaM2 = turf.area(layer.toGeoJSON());
-            const manzanas = (areaM2 / FACTOR_MANZANA).toFixed(2);
-            
-            layer.bindTooltip(`<b>${nombre}</b><br>${manzanas} mz`, {
-                permanent: true, direction: 'center', className: 'parcel-label'
-            }).openTooltip();
-
-            document.getElementById('stats-text').innerHTML = `<b>${nombre}</b>: ${manzanas} mz`;
-        }
-    });
-
-    function locateUser() {
-        map.locate({setView: true, maxZoom: 18, enableHighAccuracy: true});
-    }
-
-    map.on('locationfound', (e) => {
-        L.circle(e.latlng, e.accuracy, {color: 'blue'}).addTo(map);
-    });
-</script>
 </body>
+
 </html>
